@@ -1,17 +1,22 @@
 <!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>드럼 연습실</title><style>
 *{box-sizing:border-box}body{margin:auto;max-width:1200px;background:#091220;color:#f4f7ff;font:16px system-ui;padding:12px}header,section,footer{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:10px}h2{margin:0 auto 0 0}button,a,select{font:inherit;color:white;background:#1c2b43;border:1px solid #354762;padding:10px;border-radius:10px;text-decoration:none;touch-action:manipulation}button{cursor:pointer}nav,#kit{display:flex;gap:5px;margin-bottom:10px}nav button,#kit div{flex:1}button.on,#go{background:#ffce6a;color:#101b2e;font-weight:bold}#go{flex:1;min-width:100px}#pattern{flex:1}input{accent-color:#ffce6a}#speed{width:clamp(80px,19vw,240px)}canvas{display:block;width:100%;height:clamp(270px,48vh,620px)}#kit div{text-align:center;font-size:clamp(10px,1.8vw,18px);border:1px solid;border-radius:8px;padding:8px 0}#kit b{display:block;font-size:1.5em}#status{color:#7de1ca;font-weight:bold}small{color:#b4c4dc}#dots{display:flex;gap:5px;flex:1}#dots b{flex:1;background:#1b2b41;text-align:center;padding:5px;border-radius:6px}#dots .lit{background:#66e2c0;color:#091220}#vol{width:90px}</style>
 <header><h2>드럼 연습실</h2><a id=back href="../pc/">유튜브 연주</a></header>
-<nav><button class=on>기본 리듬</button><button>중급 리듬</button><button>필인</button></nav>
+<nav><button class=on>초급 리듬</button><button>중급 리듬</button><button>필인</button></nav>
 <section><select id=pattern></select><select id=size><option>8드럼</option><option>5드럼</option></select><select id=band><option>일렉 피아노</option><option>신스 록</option></select></section>
 <section><button id=minus>−</button><strong id=tempo></strong><input type=range id=speed min=45 max=160 value=80><button id=plus>＋</button><button id=go>▶ 연습 시작</button><button id=reset>처음부터</button></section>
 <section><span id=status>4박 예비 카운트</span><div id=dots><b>1</b><b>2</b><b>3</b><b>4</b></div></section>
-<canvas id=board></canvas><div id=kit></div>
+<style>#staff{width:100%;height:auto;display:block;border-radius:9px;margin-bottom:7px}#board{height:clamp(226px,37vh,500px)}#ref{font-size:14px;color:#c1d3ea;margin:6px 0}</style><canvas id=staff width=1840 height=296 aria-label="현재 마디 드럼 오선보"></canvas><details id=ref><summary>악보 읽는 법</summary>위에서부터 ×는 크래시·하이햇·라이드, 동그라미를 두른 ×는 열린 하이햇입니다. 가운데 스네어 위치의 ×는 림입니다. ●는 높은 순서로 하이탐·미들탐·스네어·플로어탐·킥입니다. 세로로 겹치면 동시에 치세요. 주황색 선은 현재 위치입니다.</details><canvas id=board></canvas><div id=kit></div>
 <footer><label><input type=checkbox id=guide checked>드럼 시범음</label><label><input type=checkbox id=click>클릭</label>반주<input type=range id=vol min=0 max=100 value=65><button id=midi>MIDI 저장</button></footer>
 <small id=help></small>
 <script>
 const $=x=>document.getElementById(x),tabs=[...document.querySelectorAll('nav button')];
 $('back').href=location.search.includes('ipad')?'../ipad/':'../pc/';
-const labels=[['4비트 · 쿵딱','8비트 · 하이햇','8비트 · 더블 킥','림 클릭 · 탁'],['엇박 킥','16비트 하이햇','셔플 · 셋잇단음표'],['한 박 필인','두 박 탐 이동','한 마디 16비트']];
+const bank=[
+[['4비트 첫걸음','08','4c','048c'],['4비트 더블 킥','028','4c','048c'],['하프타임','04c','8','048c'],['림 클릭','08','4c','048c','rim'],['라이드 4비트','08','4c','048c','ride'],['기본 8비트','08'],['첫 박 더블 킥','028'],['세 번째 박 더블 킥','08a'],['양쪽 더블 킥','028a'],['두 번째 박 뒤 킥','068'],['마지막 여린박 킥','08e'],['세 번째 박 비우기','0a'],['8비트 림 클릭','08','4c',null,'rim'],['8비트 라이드','08','4c',null,'ride'],['네 박 모두 킥','048c'],['엇박 하이햇','048c','4c','26ae'],['마지막 오픈','08','4c',null,'open'],['하프타임 8비트','04c','8'],['스네어 두 번','08','4ce'],['크래시로 시작','08a','4c',null,'crash']],
+[['앞당긴 킥','038'],['16비트 하이햇','08','4c','0123456789abcdef'],['셔플 기본','08','4c',null,'swing'],['엇박 킥','037a'],['싱코페이션','069b'],['뒤로 밀린 스네어','08','5d'],['스네어 잔박','08a','34bc'],['킥 연속 두 번','0189'],['16비트 오픈','068','4c','0123456789abcdef','open'],['엇박 디스코','048c','4c','26ae','open'],['림 클릭 변주','0368b','4c',null,'rim'],['라이드와 더블 킥','028ab','4c',null,'ride'],['셔플 더블 킥','048c','4c',null,'swing'],['하프타임 셔플','04c','8',null,'swing'],['16비트 하프타임','036ac','8','0123456789abcdef'],['펑크 킥','0369e','4c','0268ace'],['하이햇 쉼표','068b','4c','02489ce'],['스네어 당김음','038a','47c'],['라이드 잔박','069e','34bc',null,'ride'],['록 종합','038ab','4cf',null,'crash']],
+[['한 박 · 스네어','2222'],['한 박 · 탐 이동','2456'],['한 박 · 킥 마무리','2243'],['한 박 · 두 번씩','4466'],['한 박 · 림과 스네어','9292'],['한 박 · 쉼표','2-56'],['두 박 · 스네어와 탐','22224466'],['두 박 · 계단식','22445566'],['두 박 · 역방향','66554422'],['두 박 · 킥 교대','23234363'],['두 박 · 엇박 쉼표','2-245-66'],['두 박 · 림에서 탐','99224563'],['두 박 · 탐 왕복','24566542'],['두 박 · 더블 킥','22334433'],['한 마디 · 네 번씩','2222444455556666'],['한 마디 · 두 번씩','2244556622445566'],['한 마디 · 킥 섞기','2223444355536663'],['한 마디 · 점층','2---2-2-22445566'],['한 마디 · 역순 왕복','6655442222445566'],['한 마디 · 종합','229924532-456633']]
+];
+const labels=bank.map(rows=>rows.map(r=>r[0]));
 const names='크래시 하이햇 스네어 킥 하이탐 미들탐 플로어탐 라이드'.split(' '),words='챙칫딱쿵뚜두둥땡',colors='#f6c451 #b7ea70 #ff828e #c899ff #5ddcd6 #73afff #ffa967 #ffe388'.split(' '),keys=[49,42,38,36,50,47,43,51,46,37];
 let group=0,lanes,events,ac,noise,playing=false,base=-4,epoch=0,next=-48,bpm=80;
 function arrange(){
@@ -24,18 +29,21 @@ function arrange(){
  let t=b*4,root=(rock?[40,43,38,45]:[38,34,41,36])[b],third=(rock?7:b===0?3:4);
  for(let j of [0,2.5])for(let k of [12,12+third,rock?24:19,rock?31:26])add(t+j,0,root+k,j?1.2:1.8,60);
  for(let j of (rock?[0,.5,1.5,2,3,3.5]:[0,1.5,2,3]))add(t+j,1,root+(j===3?7:0),.44,88);
- for(let j=0;j<4;j++){
- let x=t+j,fill=group===2&&b===3&&j>=[3,2,0][n];
- if(fill){for(let r=0;r<4;r++){let idx=(j-[3,2,0][n])*4+r;hit(x+r/4,mini?[2,2,3,2][idx%4]:[2,4,5,6][Math.floor(idx/[1,2,4][n])])}continue}
- hit(x,j%2?(group===0&&n===3?9:2):3);
- let subdiv=group===0&&!n?1:group===1&&n===1?4:2;
- for(let r=0;r<subdiv;r++)hit(x+(group===1&&n===2?r*2/3:r/subdiv),group===2&&x===0&&!r?0:group===1&&n===2?7:group===1&&n===0&&j===3&&r?8:1);
- if(group===0&&n===2&&j===2)hit(x+.5,3);
- if(group===1&&!n&&(j===0||j===2))hit(x+(j?.5:.75),3);
- if(group===1&&n===1&&j===1)hit(x+.75,3)
- }}
+ let [,kick,sn='4c',hat,style]=group===2?['','08']:bank[group][n];
+ let fill=group===2&&b===3?bank[2][n][1]:'',limit=16-fill.length;
+ for(let j=0;j<limit;j++){
+ let at=t+j/4,k=j.toString(16);
+ if(kick.includes(k))hit(at,3);
+ if(sn.includes(k))hit(at,style==='rim'?9:2);
+ if(style==='swing'){if(j%4===0){hit(at,7);hit(at+2/3,7)}}
+ else if((hat||'02468ace').includes(k))hit(at,(group===2||style==='crash')&&at===0?0:style==='ride'?7:style==='open'&&j===14?8:1)
+ }
+ for(let j=0;j<fill.length;j++)if(fill[j]!=='-'){
+ let i=+fill[j];if(mini&&i>=4&&i<=6)i=({4:9,5:2,6:3})[i];hit(t+(limit+j)/4,i)
+ }
+ }
  events=e.sort((a,b)=>a.t-b.t);
- $('help').textContent=(group===2?'세 마디 리듬 뒤 네 번째 마디에 필인, 다음 첫 박은 크래시. ':'네 마디 반복 · ')+(mini?'탐 대신 스네어와 킥을 사용합니다. ':'')+'노란 선에서 연주하세요. 칫은 닫힌 하이햇, 치―는 열린 하이햇입니다. 딱은 스네어 중앙, 탁은 림입니다.'
+ $('help').textContent=(group===2?'세 마디 리듬 뒤 네 번째 마디에 필인, 다음 첫 박은 크래시. ':'네 마디 반복 · ')+(mini?'탐 대신 림·스네어·킥을 사용합니다. ':'')+'노란 선에서 연주하세요. 칫은 닫힌 하이햇, 치―는 열린 하이햇입니다. 딱은 스네어 중앙, 탁은 림입니다.'
 }
 function pos(){return playing?base+(ac.currentTime-epoch)*bpm/60:base}
 function sound(t,key,ch,len){
@@ -65,12 +73,47 @@ function tempo(v){base=pos();epoch=ac?.currentTime||0;bpm=Math.min(160,Math.max(
 $('minus').onclick=()=>tempo(bpm-5);$('plus').onclick=()=>tempo(bpm+5);$('speed').oninput=e=>tempo(+e.target.value);
 function reset(){pause(true);arrange()}
 $('reset').onclick=reset;for(let i of ['size','band','pattern'])$(i).onchange=reset;
-tabs.forEach((tab,i)=>tab.onclick=()=>{group=i;tabs.forEach(t=>t.classList.toggle('on',t===tab));$('pattern').innerHTML=labels[i].map(x=>'<option>'+x+'</option>').join('');reset()});tabs[0].click();tempo(80);
+tabs.forEach((tab,i)=>tab.onclick=()=>{group=i;tabs.forEach(t=>t.classList.toggle('on',t===tab));$('pattern').innerHTML=labels[i].map((x,i)=>'<option>'+(i+1)+'. '+x+'</option>').join('');reset()});tabs[0].click();tempo(80);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
 let c=$('board'),g=c.getContext('2d');
+function score(p){
+ let canvas=$('staff'),ctx=canvas.getContext('2d'),bar=p<0?(group===2?3:0):Math.floor(p/4)%4;
+ let W=920,H=148,step=202,X=86;
+ ctx.setTransform(2,0,0,2,0,0);ctx.fillStyle='#f9f6eb';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#142538';ctx.textAlign='center';ctx.font='bold 14px system-ui';
+ ctx.fillText((p<0?(group===2?'필인 예고':'미리보기'):(bar+1)+'마디'),44,23);
+ function line(x,y,r,s,w=1,col='#263849'){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(r,s);ctx.stroke()}
+ if(p>=0){ctx.fillStyle='#ffe5a6';ctx.fillRect(X+Math.floor(p%4)*step-16,3,step,142)}
+ for(let i=0;i<5;i++)line(8,58+i*11,909,58+i*11);
+ line(909,58,909,102,3);line(21,68,21,92,5);line(31,68,31,92,5);
+ ctx.fillStyle='#16243a';ctx.font='bold 23px serif';ctx.fillText('4',54,78);ctx.fillText('4',54,99);
+ for(let b=0;b<4;b++){
+ let rows=events.filter(e=>e.ch===9&&Math.floor(e.t/12)===bar*4+b);
+ let div=rows.some(e=>e.t%3)?3:rows.some(e=>e.t%6)?4:rows.some(e=>e.t%12)?2:1;
+ let stems=[],x0=X+b*step;
+ for(let j=0;j<div;j++){
+ let x=x0+step*j/div,notes=rows.filter(e=>e.t%12===j*12/div);
+ ctx.font='bold 15px system-ui';ctx.fillStyle='#44556a';ctx.fillText(j===0?b+1:div===3?['','트','렛'][j]:div===4?['','e','&','a'][j]:'&',x,137);
+ if(!notes.length){for(let f=0;f<(div===4?2:1);f++){ctx.beginPath();ctx.arc(x-3,74+f*7,3,0,7);ctx.fill();line(x-3,76+f*7,x+5,73+f*7,1.6)}line(x+5,73,x-1,div===4?94:87,1.8);continue}
+ let bottom=0;
+ for(let e of notes){
+ let i=keys.indexOf(e.key),y=[41.5,47,74.5,96.5,63.5,69,85.5,52.5,47,74.5][i];bottom=Math.max(bottom,y);
+ if(i===0)line(x-10,47,x+10,47);
+ if([0,1,7,8,9].includes(i)){line(x-5,y-5,x+5,y+5,2);line(x+5,y-5,x-5,y+5,2);
+ if(i===8){ctx.beginPath();ctx.arc(x,y,8,0,7);ctx.stroke()}}
+ else{ctx.beginPath();ctx.ellipse(x,y,7,4.8,-.32,0,7);ctx.fillStyle='#112339';ctx.fill()}
+ }
+ line(x+6,bottom,x+6,20,1.7);stems.push(j)
+ }
+ if(div>1)for(let j of stems){let x=x0+6+step*j/div;let to=stems.includes(j+1)?x+step/div:stems.includes(j-1)?x:x+12;
+ for(let f=0;f<(div===4?2:1);f++)line(x,21+7*f,to,21+7*f,4)}
+ if(div===3){ctx.font='bold 14px serif';ctx.fillText('3',x0+74,15)}
+ }
+ if(p>=0){let x=X+step*(p%4);line(x,5,x,144,2,'#d66424')}
+}
 function draw(){
  let w=c.clientWidth,h=c.clientHeight,L=w/lanes.length,y=h-30,p=!playing&&base===-4?-1:pos(),b=Math.floor(p),scale=y/(bpm*2.6/60);
- if(c.width!==w*2||c.height!==h*2){c.width=w*2;c.height=h*2}g.setTransform(2,0,0,2,0,0);
+ score(p);if(c.width!==w*2||c.height!==h*2){c.width=w*2;c.height=h*2}g.setTransform(2,0,0,2,0,0);
  $('status').textContent=!playing&&base===-4?'4박 예비 카운트':p<0?'예비 '+Math.min(4,Math.ceil(-p)):((Math.floor(p/4)%4+1)+' / 4 마디'+(group===2&&p%16>=12?' · 필인':''));
  [...$('dots').children].forEach((x,i)=>x.className=i===(b%4+4)%4?'lit':'');
  lanes.forEach((l,i)=>{g.fillStyle=i%2?'#192942':'#111e32';g.fillRect(i*L,0,L,h);$('kit').children[i].style.background='transparent'});
@@ -79,7 +122,7 @@ function draw(){
  for(let m=Math.max(0,Math.floor((p-.5)/16));m<=Math.floor((p+8)/16);m++)for(let e of events){
  if(e.ch!==9)continue;
  let z=y-(16*m+e.t/12-p)*scale;if(z< -22||z>h+20)continue;
- let i=keys.indexOf(e.key),l=i===9?2:i===8?1:i,x=lanes.indexOf(l)*L,a=Math.min(42,L*.67,Math.max(13,scale*(group===2||group===1&&$('pattern').selectedIndex===1?.235:.43)));
+ let i=keys.indexOf(e.key),l=i===9?2:i===8?1:i,x=lanes.indexOf(l)*L,a=Math.min(42,L*.67,Math.max(13,scale*(group!==0?.235:.43)));
  g.fillStyle=i===9?'#ffccad':i===8?'#ddffa8':colors[l];g.fillRect(x+3,z-a/2,L-6,a);g.fillStyle='#091220';g.font='900 '+a*.81+'px system-ui';g.fillText(i===9?'탁':i===8?'치―':words[i],x+L/2,z,L-8);
  if(z>=y&&z<y+scale*.15)$('kit').children[lanes.indexOf(l)].style.background=colors[l]+'66'
  }
