@@ -6,7 +6,7 @@
 <section><select id=mode><option>영상 동기화</option><option>외부 재생</option></select><select id=size><option>8드럼</option><option>5드럼</option></select><select id=level><option>이지</option><option selected>미들</option><option>하드</option></select></section>
 <button id=auto>자동 감지</button><button id=off>마이크 끄기</button><small>재생 후 마이크로 12초간 박자 추정 · 기기 내 처리 · 4/4박자 · 마디 첫 박에 한 번 누르세요. 감지 실패 시에만 8회 수동 탭.</small>
 <section><button id=first>첫 박 맞추기</button><strong id=pulse>– / 4</strong><button id=tap>수동 BPM 탭</button><button id=reset>다시 맞추기</button></section>
-<section><strong id=tempo>— BPM</strong><button id=early>50ms 앞당김</button><button id=late>50ms 늦춤</button></section>
+<section><strong id=tempo>— BPM</strong><button id=half>½배</button><button id=twice>2배</button><button id=minus>−0.1</button><button id=plus>+0.1</button><button id=early>50ms 앞당김</button><button id=late>50ms 늦춤</button></section>
 <div id=msg>영상 재생이 막히면 외부 재생을 선택하세요.</div></div></div>
 <canvas id=c></canvas><div id=kit></div>
 <p><small>노란 선에서 연주 · 하이햇 닫힘 칫 / 열림 치― · 외부 재생은 별도로 음악을 틀고 탭합니다. 일시정지 후에는 다시 맞춰 주세요.</small></p>
@@ -56,7 +56,16 @@ $('tap').onpointerdown=e=>{
  period=taps.reduce((s,x,i)=>s+(i-m)*(x-avg),0)*12/(n*(n*n-1));zero=avg-m*period;
  $('tempo').textContent=(60/period).toFixed(1)+' BPM';say(n<8?'4번 더 탭하면 더 정확해집니다':'동기화 완료 · 첫 박이 틀리면 다시 맞추기')
 };
-$('early').onclick=()=>zero-=.05;$('late').onclick=()=>zero+=.05;
+function tempoAdjust(r){
+ if(!period)return say('먼저 BPM을 감지하거나 탭하세요');
+ let bpm=60/period*r;if(bpm<30||bpm>300)return say('30~300 BPM 범위를 벗어납니다');
+ let n=Math.round((time()-zero)/period/4)*4;
+ if(r!==2&&r!==.5)zero+=n*(period-60/bpm);
+ period=60/bpm;mark=zero;$('tempo').textContent=bpm.toFixed(2)+' BPM';say('속도 변경 완료 · 필요하면 첫 박을 다시 누르세요')
+}
+$('half').onclick=()=>tempoAdjust(.5);$('twice').onclick=()=>tempoAdjust(2);
+$('minus').onclick=()=>tempoAdjust(1-period/600);$('plus').onclick=()=>tempoAdjust(1+period/600);
+$('early').onclick=()=>{if(period)mark=zero-=.05};$('late').onclick=()=>{if(period)mark=zero+=.05};
 const names='크래시 하이햇 스네어 킥 하이탐 미들탐 플로어탐 라이드'.split(' '),words='챙칫딱쿵뚜두둥팅',colors='#fac24b #ace878 #ff8493 #c5a0ff #61dbd4 #76baff #ffa767 #ffec88'.split(' ');
 function layout(){lanes=$('size').selectedIndex?[0,1,2,3,7]:[0,1,2,3,4,5,6,7];$('kit').innerHTML=lanes.map(i=>'<b style="color:'+colors[i]+'">'+names[i]+'</b>').join('')}
 layout();$('size').onchange=layout;
@@ -107,13 +116,17 @@ async function detect(){
  if(v>avg*1.55&&v>90&&t-last>.17&&performance.now()-start>400){events.push([t,v]);last=t}
  if(performance.now()-start<12000)return;
  stopMic();let best=0,step=0,anchor=0;
- for(let bpm=70;bpm<=165;bpm+=.25)for(let [base] of events){
+ for(let bpm=55;bpm<=190;bpm+=.25)for(let [base] of events){
  let d=60/bpm,sum=0,n=0;
- for(let [x,w] of events){let z=(x-base)/d,err=Math.abs(z-Math.round(z));if(err<.14){sum+=Math.sqrt(w)*(1-err/.14);n++}}
- sum*=Math.sqrt(d);if(n>=8&&n>=events.length*.34&&sum>best){best=sum;step=d;anchor=base}
+ for(let [x,w] of events){let z=(x-base)/d,err=Math.abs(z-Math.round(z));if(err<.14){sum+=w*(1-err/.14);n++}else if(err>.38)sum+=w*.42*(err-.38)/.12}
+ sum*=Math.pow(d,.36);if(n>=7&&n>=events.length*.34&&sum>best){best=sum;step=d;anchor=base}
  }
  if(!step){say('추정 실패 · 스피커 음량을 높이고 자동 감지를 누르거나 8번 탭하세요');return}
- period=step;zero=mark??(anchor-.07);$('tempo').textContent=(60/step).toFixed(1)+' BPM';say(mark===null?'마디의 첫 박에 첫 박 맞추기를 누르세요':'첫 박 적용 완료')
+ let points=events.map(([t,w])=>[Math.round((t-anchor)/step),t,w]).filter(([i,t])=>Math.abs(t-anchor-i*step)<.12*step);
+ let weight=points.reduce((s,p)=>s+p[2],0),mean=j=>points.reduce((s,p)=>s+p[j]*p[2],0)/weight;
+ let mx=mean(0),my=mean(1),slope=points.reduce((s,[i,t,w])=>s+w*(i-mx)*(t-my),0)/points.reduce((s,[i,t,w])=>s+w*(i-mx)**2,0);
+ if(Math.abs(slope-step)<step*.006){step=slope;anchor=my-mx*step}
+ if(Math.abs(60/step-Math.round(60/step))<.03)step=60/Math.round(60/step);period=step;zero=mark??(anchor-.07);$('tempo').textContent=(60/step).toFixed(1)+' BPM';say(mark===null?'마디의 첫 박에 첫 박 맞추기를 누르세요':'첫 박 적용 완료')
  },20)
  }catch(e){if(ticket===seq){stopMic();say('마이크 사용 불가 · 자동 감지 버튼 또는 수동 탭을 이용하세요')}}
 }
