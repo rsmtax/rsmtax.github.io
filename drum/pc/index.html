@@ -8,10 +8,10 @@
 <small id=feedback>초대한 기기의 설정으로 시작합니다. 재생과 마이크는 각각 직접 시작하세요.</small></details>
 <style>summary{cursor:pointer;color:#9dedcf}details{padding:10px;background:#17263a;border-radius:12px}textarea{width:98%;background:#091220;color:white;font-size:16px}#first{min-height:54px}button:active{transform:scale(.96)}@media(display-mode:standalone){#install{display:none}}</style>
 <header><input id=url placeholder="유튜브 링크 붙여넣기"><button id=load>영상 재생</button><a id=link hidden target=_blank rel=noopener>유튜브 열기</a></header>
-<div id=panel><div id=video>영상 대기 중</div><div>
+<div id=panel><div id=screen><div id=video>영상 대기 중</div><small id=title></small></div><div>
 <section><select id=mode><option>영상 동기화</option><option>외부 재생</option></select><select id=size><option>8드럼</option><option>5드럼</option></select><select id=level><option>이지</option><option selected>미들</option><option>하드</option></select></section>
 <button id=auto>자동 감지</button><button id=off>마이크 끄기</button><small>재생 중 마이크로 계속 추정 · 기기 내 처리 · 수동 고정은 마이크 끄기</small>
-<section><button id=first>첫 박 맞추기</button><strong id=pulse>– / 4</strong><button id=tap>수동 BPM 탭</button><button id=reset>다시 맞추기</button></section>
+<section><button id=cue style="background:#ffe08a;color:#142034;font-weight:bold">드럼 시작</button><button id=fromZero>처음부터</button><small id=cueText>드럼이 들어올 때 한 번 누르세요</small></section><section><button id=first>첫 박 맞추기</button><strong id=pulse>– / 4</strong><button id=tap>수동 BPM 탭</button><button id=reset>다시 맞추기</button></section>
 <section><input type=number id=number min=30 max=300 step=0.01 placeholder="직접 BPM" style="max-width:130px"><button id=setBpm>현재부터 적용</button><small id=segments></small></section><section><strong id=tempo>— BPM</strong><button id=half>½배</button><button id=twice>2배</button><button id=minus>−0.1</button><button id=plus>+0.1</button><button id=early>50ms 앞당김</button><button id=late>50ms 늦춤</button></section>
 <div id=msg>영상 재생이 막히면 외부 재생을 선택하세요.</div></div></div>
 <canvas id=c></canvas><div id=kit></div>
@@ -46,31 +46,31 @@ let mark=null;
 $('first').onpointerdown=e=>{
  e.preventDefault();
  if(!external()&&(!ready||player.getPlayerState()!==1))return say('영상 재생 중에 눌러 주세요');
- mark=time();taps=[];if(period)put(mark,period,0);
+ mark=time();if(entry===null)cue(mark);taps=[];if(period)put(mark,period,0);
  say(period?'지금이 1박입니다 · BPM 유지':'첫 박 저장 · BPM 감지 후 적용됩니다')
 };
 function clearBeat(){mark=null;taps=[];period=zero=0;$('tempo').textContent='— BPM';$('tap').textContent='박자 탭';say('다음 마디의 첫 박부터 탭하세요')}
 $('reset').onclick=()=>{if(!grid.length||confirm('현재 곡의 저장 박자를 모두 지울까요?')){clearBeat();grid=[];active=null;persist();$('segments').textContent=''}};
-$('mode').onchange=()=>{stopMic();clearBeat();grid=[];if(external()){if(ready)player.pauseVideo()}else restore()};
+$('mode').onchange=()=>{stopMic();clearBeat();grid=[];if(external()){cue(0,false);if(ready)player.pauseVideo()}else{readCue();restore()}};
 function startVideo(){
  if(!window.YT||!YT.Player){say('플레이어 연결 중입니다. 연결되지 않으면 외부 재생을 이용하세요.');return}
  if(ready){player.loadVideoById(id);return}
  if(player)return;
- player=new YT.Player('video',{videoId:id,width:'100%',height:210,playerVars:{playsinline:1,autoplay:1},events:{
- onReady:e=>{ready=true;e.target.playVideo()},
- onStateChange:e=>{if(e.data===1&&!blocked)detect();if(e.data!==1)stopMic()},
- onAutoplayBlocked:()=>say('영상 안의 재생 버튼을 눌러 주세요'),
- onError:e=>say('재생 오류 '+e.data+' · 유튜브 열기 후 외부 재생을 선택하세요')
+ let gen=generation;player=new YT.Player('video',{videoId:id,width:'100%',height:210,playerVars:{playsinline:1,autoplay:1},events:{
+ onReady:e=>{if(gen!==generation)return;ready=true;e.target.playVideo()},
+ onStateChange:e=>{if(gen!==generation)return;if(e.data===1)$('title').textContent=e.target.getVideoData?.().title||id;if(e.data===1&&!blocked)detect();if(e.data!==1)stopMic()},
+ onAutoplayBlocked:()=>gen===generation&&say('영상 안의 재생 버튼을 눌러 주세요'),
+ onError:e=>gen===generation&&say('재생 오류 '+e.data+' · 유튜브 열기 후 외부 재생을 선택하세요')
  }})
 }
 window.onYouTubeIframeAPIReady=()=>{if(id)startVideo()};
 $('load').onclick=()=>{
  try{let s=$('url').value.trim(),u=new URL(s.includes('://')?s:'https://'+s),h=u.hostname.replace(/^(www|m|music)\./,''),p=u.pathname.split('/'),v=h==='youtu.be'?p[1]:h==='youtube.com'?(u.searchParams.get('v')||(['shorts','live','embed'].includes(p[1])?p[2]:'') ):'';
  if(!/^[\w-]{11}$/.test(v))throw Error();
- stopMic();blocked=false;id=v;$('link').href='https://www.youtube.com/watch?v='+id;$('link').hidden=false;$('mode').selectedIndex=0;clearBeat();restore();
+ discard();blocked=false;id=v;readCue();$('link').href='https://www.youtube.com/watch?v='+id;$('link').hidden=false;$('mode').selectedIndex=0;clearBeat();restore();
  if(!window.YT&&!$('api')){let a=document.createElement('script');a.id='api';a.src='https://www.youtube.com/iframe_api';a.onerror=()=>{a.remove();say('유튜브 연결 실패 · 외부 재생을 선택하세요')};document.head.append(a)}
  startVideo()
- }catch{say('유튜브 영상 링크를 확인해 주세요')}
+ }catch{if(ready)player.pauseVideo();say('유튜브 영상 링크를 확인해 주세요')}
 };
 const time=()=>external()?performance.now()/1000:ready?player.getCurrentTime():0;
 $('tap').onpointerdown=e=>{
@@ -103,7 +103,8 @@ function draw(){let now=time();selectTime(now);
  if(c.width!==w*2||c.height!==h*2){c.width=w*2;c.height=h*2}g.setTransform(2,0,0,2,0,0);
  lanes.forEach((i,j)=>{g.fillStyle=j%2?'#18263c':'#101d31';g.fillRect(j*L,0,L,h);$('kit').children[j].style.background='transparent'});
  g.textAlign='center';g.textBaseline='middle';
- if(!period){g.fillStyle='#cfdaee';g.font='bold 18px system-ui';g.fillText('BPM 감지 후 노트가 내려옵니다',w/2,h/2)}
+ if(!external()&&(entry===null||now<entry)){g.fillStyle='#ffcf67';g.font='bold 17px system-ui';g.fillText(entry===null?'드럼이 들어오면 ‘드럼 시작’을 누르세요':'드럼 시작까지 '+(entry-now).toFixed(1)+'초',w/2,h/2,w-12)}
+ else if(!period){g.fillStyle='#cfdaee';g.font='bold 18px system-ui';g.fillText('BPM 감지 후 노트가 내려옵니다',w/2,h/2)}
  else for(let k=Math.floor(P)-1;k<P+18;k++){
  let beat=(k%4+4)%4,bar=Math.floor(k/4),y=beatY(k,now,Y);
  g.fillStyle=beat?'#ffffff18':'#ffffff55';g.fillRect(0,y,w,2);
@@ -126,7 +127,26 @@ function stopMic(){seq++;clearInterval(timer);stream?.getTracks().forEach(x=>x.s
 $('off').onclick=()=>{blocked=true;stopMic();say('감지 중지')};
 $('auto').onclick=()=>{blocked=false;detect()};
 window.addEventListener('pagehide',stopMic);
-$('url').onpaste=()=>setTimeout(()=>$('load').click(),50);
+let entry=null,generation=0;
+function cue(t,save=true){
+ entry=Number.isFinite(t)&&t>=0?t:null;
+ $('cueText').textContent=entry===null?'드럼이 들어올 때 한 번 누르세요':'시작 '+entry.toFixed(1)+'초';
+ if(save&&id&&!external())try{localStorage.setItem('entry:'+id,JSON.stringify(entry))}catch{}
+}
+function readCue(){cue(null,false);try{cue(JSON.parse(localStorage.getItem('entry:'+id)),false)}catch{}}
+$('cue').onpointerdown=e=>{
+ e.preventDefault();if(!external()&&!ready)return say('영상을 먼저 불러오세요');
+ mark=time();cue(mark);taps=[];if(period)put(mark,period,0);
+ say('드럼 시작을 1박으로 지정했습니다')
+};
+$('fromZero').onclick=()=>cue(0);
+function discard(){
+ generation++;ready=false;let old=player;player=null;stopMic();try{old?.destroy()}catch{}
+ $('screen').innerHTML='<div id=video>영상 대기 중</div><small id=title></small>'
+}
+$('url').onfocus=e=>e.target.select();
+$('url').onkeydown=e=>{if(e.key==='Enter')$('load').click()};
+$('url').onpaste=e=>{let raw=e.clipboardData?.getData('text/plain');if(!raw)return;e.preventDefault();$('url').value=raw.match(/https?:\/\/[^\s]+/i)?.[0]||raw.trim();$('load').click()};
 async function detect(){
  stopMic();let ticket=seq;
  try{
@@ -168,18 +188,18 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 
 let pc,ch,previous='',host=false;
 const info=x=>$('feedback').textContent=x;
-function snapshot(){return JSON.stringify({type:'guide',video:id,grid:external()?[]:grid,beat:external()?0:grid[0]?.[1]||0,first:external()||!grid.length?0:-grid[0][2]*grid[0][1],kit:$('size').selectedIndex,d:$('level').selectedIndex})}
+function snapshot(){return JSON.stringify({type:'guide',video:id,entry:external()?null:entry,grid:external()?[]:grid,beat:external()?0:grid[0]?.[1]||0,first:external()||!grid.length?0:-grid[0][2]*grid[0][1],kit:$('size').selectedIndex,d:$('level').selectedIndex})}
 function save(){let s=snapshot();if(s===previous)return;previous=s;try{localStorage.setItem('drumKit',s)}catch{}if(ch?.readyState==='open')ch.send(s)}
 previous=snapshot();setInterval(save,300);
 function receive(x){
  if(x.type!=='guide'||typeof x.video!=='string'||(x.video&&!/^[\w-]{11}$/.test(x.video))||![0,1].includes(x.kit)||![0,1,2].includes(x.d)||!Number.isFinite(x.first)||!Number.isFinite(x.beat)||x.beat<0||x.beat>2||x.beat>0&&x.beat<.19)throw Error();
  if(x.video&&x.video!==id){$('url').value='https://youtu.be/'+x.video;$('load').click()}
- if(x.grid&&!valid(x.grid))throw Error();if(!x.video)return;if(JSON.stringify(x.grid)===JSON.stringify(grid)&&x.video===id&&grid.length){$('size').selectedIndex=x.kit;$('level').selectedIndex=x.d;layout();previous=snapshot();return}stopMic();blocked=true;taps=[];period=x.beat;zero=x.first;mark=null;grid=x.grid||(period?[[0,period,-zero/period]]:[]);active=null;selectTime(time());persist();
+ if(x.grid&&!valid(x.grid))throw Error();if(!x.video)return;if(x.entry!=null)cue(x.entry);if(JSON.stringify(x.grid)===JSON.stringify(grid)&&x.video===id&&grid.length){$('size').selectedIndex=x.kit;$('level').selectedIndex=x.d;layout();previous=snapshot();return}stopMic();blocked=true;taps=[];period=x.beat;zero=x.first;mark=null;grid=x.grid||(period?[[0,period,-zero/period]]:[]);active=null;selectTime(time());persist();
  $('size').selectedIndex=x.kit;$('level').selectedIndex=x.d;layout();$('tempo').textContent=period?(60/period).toFixed(1)+' BPM':'— BPM';
  previous=snapshot();try{localStorage.setItem('drumKit',previous)}catch{}say('설정 수신 · 영상 재생과 마이크는 별도 조작');info('설정 적용 완료')
 }
 function closePair(){let old=pc;pc=null;ch=null;old?.close();$('state').textContent='연결 안 됨'}
-function bind(c){ch=c;c.onopen=()=>{$('state').textContent='연결됨';$('code').value='';if(host)c.send(snapshot())};c.onmessage=e=>{try{receive(JSON.parse(e.data))}catch{info('설정 수신 실패')}};c.onclose=()=>{if(ch===c)closePair()}}
+function bind(c){ch=c;c.onopen=()=>{$('state').textContent='연결됨';$('code').value='';if(host&&id)c.send(snapshot())};c.onmessage=e=>{try{let x=JSON.parse(e.data);if(x.video&&id&&x.video!==id){$('code').value=e.data;info('다른 곡을 받았습니다. 전환하려면 코드 적용을 누르세요');return}receive(x)}catch{info('설정 수신 실패')}};c.onclose=()=>{if(ch===c)closePair()}}
 async function pair(offer){
  closePair();host=!offer;let p=pc=new RTCPeerConnection({iceServers:[]});$('state').textContent='연결 대기';info('코드 생성 중');
  if(host)bind(p.createDataChannel('drum'));else{p.ondatachannel=e=>bind(e.channel);await p.setRemoteDescription(offer)}
