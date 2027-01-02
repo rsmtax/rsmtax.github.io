@@ -1,6 +1,6 @@
 <!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=manifest href=manifest.json><meta name=apple-mobile-web-app-capable content=yes><title>한글 드럼 pc</title>
 <style>body{background:#091220;color:white;font:16px system-ui;margin:12px auto;padding:0 10px;max-width:1100px}h2{margin:8px 0;color:#ffcf67}section,header{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}input,button,select,a{background:#20304a;border:1px solid #405371;color:white;border-radius:9px;padding:10px;font:inherit;touch-action:manipulation}input{flex:1;min-width:130px}button{cursor:pointer}#first{background:#ffcf67;color:#112039;font-weight:bold;font-size:21px;flex:1}iframe{width:100%;height:210px;border:none}#panel{display:grid;grid-template-columns: minmax(260px,36%) 1fr;gap:12px}#msg{color:#aeeade}canvas{width:100%;height:clamp(280px,48vh,600px)}#kit{display:flex;gap:3px}b{flex:1;text-align:center;border:1px solid;border-radius:8px;padding:10px 0;font-size:clamp(10px,2vw,20px)}small{color:#becce4}@media(max-width:700px){#panel{display:block}button,select,a{font-size:14px;padding:8px}}</style>
-<h2>DRUM / 한글 드럼 가이드 · PC</h2><small id=install>Chrome 또는 Edge에서 앱 설치 · 스페이스바로 첫 박 지정</small><details><summary>기기 연동 · <span id=state>연결 안 됨</span></summary>
+<h2>DRUM / 한글 드럼 가이드 · PC</h2><section><a style="background:#ffce6a;color:#091220;font-weight:bold" href="../practice/?pc">드럼 연습실</a><label><input type=checkbox id=rim> 스네어 림으로 연습 · 탁</label></section><small id=install>Chrome 또는 Edge에서 앱 설치 · 스페이스바로 첫 박 지정</small><details><summary>기기 연동 · <span id=state>연결 안 됨</span></summary>
 <p>같은 Wi-Fi에서 PC가 초대 코드를 만들고 iPad로 보냅니다. iPad에서 코드를 붙여넣고 적용한 뒤, 생성된 답장을 PC에 붙여넣고 적용하세요. 코드는 본인 기기에만 보내세요.</p>
 <section><button id=invite>초대 만들기</button><button id=apply>코드 적용</button><button id=disconnect>연결 종료</button></section>
 <textarea id=code rows=2 placeholder="초대 · 답장 · 설정 코드"></textarea>
@@ -93,7 +93,7 @@ function tempoAdjust(r){
 $('half').onclick=()=>tempoAdjust(.5);$('twice').onclick=()=>tempoAdjust(2);
 $('minus').onclick=()=>tempoAdjust(1-period/600);$('plus').onclick=()=>tempoAdjust(1+period/600);
 $('early').onclick=()=>shift(-.05);$('late').onclick=()=>shift(.05);
-const names='크래시 하이햇 스네어 킥 하이탐 미들탐 플로어탐 라이드'.split(' '),words='챙칫딱쿵뚜두둥팅',colors='#fac24b #ace878 #ff8493 #c5a0ff #61dbd4 #76baff #ffa767 #ffec88'.split(' ');
+const names='크래시 하이햇 스네어 킥 하이탐 미들탐 플로어탐 라이드'.split(' '),words='챙칫딱쿵뚜두둥땡',colors='#fac24b #ace878 #ff8493 #c5a0ff #61dbd4 #76baff #ffa767 #ffec88'.split(' ');
 function layout(){lanes=$('size').selectedIndex?[0,1,2,3,7]:[0,1,2,3,4,5,6,7];$('kit').innerHTML=lanes.map(i=>'<b style="color:'+colors[i]+'">'+names[i]+'</b>').join('')}
 layout();$('size').onchange=layout;
 const c=$('c'),g=c.getContext('2d');
@@ -145,7 +145,7 @@ function draw(){let now=time();selectTime(now);if(!guess&&!choice&&period&&$('st
  else for(let k=Math.floor(P)-1;k<P+18;k++){
  let beat=(k%4+4)%4,bar=Math.floor(k/4),y=beatY(k,now,Y);
  g.fillStyle=beat?'#ffffff18':'#ffffff55';g.fillRect(0,y,w,2);
- function note(i,f=0,s=words[i]){
+ function note(i,f=0,s=words[i]){if(i===2&&$('rim').checked)s='탁';
  let j=lanes.indexOf(i),z=beatY(k+f,now,Y);if(j<0||z<-24||z>h+20)return;
  let a=Math.min(38,L*.64,Math.max(15,period*Y/3*.46)),x=j*L+3;
  g.fillStyle=s==='치―'?'#e5ffc5':colors[i];g.fillRect(x,z-a/2,L-6,a);g.fillStyle='#081425';g.font='900 '+Math.min(a*.86,L*.58)+'px system-ui';g.fillText(s,x+L/2-3,z,L-8);
