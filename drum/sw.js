@@ -1,0 +1,1 @@
+self.oninstall=e=>e.waitUntil(caches.open('drum-v1').then(c=>c.addAll(['./','./index.html','./icon.svg','./manifest.json'])));self.onfetch=e=>{if(new URL(e.request.url).origin===location.origin)e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))}
