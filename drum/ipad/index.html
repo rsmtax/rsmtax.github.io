@@ -9,7 +9,7 @@
 <style>summary{cursor:pointer;color:#9dedcf}details{padding:10px;background:#17263a;border-radius:12px}textarea{width:98%;background:#091220;color:white;font-size:16px}#first{min-height:54px}button:active{transform:scale(.96)}@media(display-mode:standalone){#install{display:none}}</style>
 <header><input id=url placeholder="유튜브 링크 붙여넣기"><button id=load>영상 재생</button><a id=link hidden target=_blank rel=noopener>유튜브 열기</a></header>
 <div id=panel><div id=screen><div id=video>영상 대기 중</div><small id=title></small></div><div>
-<section><select id=mode><option>영상 동기화</option><option>외부 재생</option></select><select id=size><option>8드럼</option><option>5드럼</option></select><select id=level><option>이지</option><option selected>미들</option><option>하드</option></select></section>
+<section><select id=mode><option>영상 동기화</option><option>외부 재생</option></select><select id=size><option>8드럼</option><option>5드럼</option></select><select id=groove aria-label="연습 패턴"><option>자동 선택</option><option>발라드</option><option>팝</option><option>록</option><option>디스코</option><option>셔플</option><option>펑크</option></select><small id=styleName>분석 대기</small><select id=level><option>이지</option><option selected>미들</option><option>하드</option></select></section>
 <button id=auto>자동 감지</button><button id=off>마이크 끄기</button><small>재생 중 마이크로 계속 추정 · 기기 내 처리 · 수동 고정은 마이크 끄기</small>
 <section><button id=cue style="background:#ffe08a;color:#142034;font-weight:bold">드럼 시작</button><button id=fromZero>처음부터</button><small id=cueText>드럼이 들어올 때 한 번 누르세요</small></section><section><button id=first>첫 박 맞추기</button><strong id=pulse>– / 4</strong><button id=tap>수동 BPM 탭</button><button id=reset>다시 맞추기</button></section>
 <section><input type=number id=number min=30 max=300 step=0.01 placeholder="직접 BPM" style="max-width:130px"><button id=setBpm>현재부터 적용</button><small id=segments></small></section><section><strong id=tempo>— BPM</strong><button id=half>½배</button><button id=twice>2배</button><button id=minus>−0.1</button><button id=plus>+0.1</button><button id=early>50ms 앞당김</button><button id=late>50ms 늦춤</button></section>
@@ -67,7 +67,7 @@ window.onYouTubeIframeAPIReady=()=>{if(id)startVideo()};
 $('load').onclick=()=>{
  try{let s=$('url').value.trim(),u=new URL(s.includes('://')?s:'https://'+s),h=u.hostname.replace(/^(www|m|music)\./,''),p=u.pathname.split('/'),v=h==='youtu.be'?p[1]:h==='youtube.com'?(u.searchParams.get('v')||(['shorts','live','embed'].includes(p[1])?p[2]:'') ):'';
  if(!/^[\w-]{11}$/.test(v))throw Error();
- discard();blocked=false;id=v;readCue();$('link').href='https://www.youtube.com/watch?v='+id;$('link').hidden=false;$('mode').selectedIndex=0;clearBeat();restore();
+ discard();blocked=false;id=v;loadStyle();readCue();$('link').href='https://www.youtube.com/watch?v='+id;$('link').hidden=false;$('mode').selectedIndex=0;clearBeat();restore();
  if(!window.YT&&!$('api')){let a=document.createElement('script');a.id='api';a.src='https://www.youtube.com/iframe_api';a.onerror=()=>{a.remove();say('유튜브 연결 실패 · 외부 재생을 선택하세요')};document.head.append(a)}
  startVideo()
  }catch{if(ready)player.pauseVideo();say('유튜브 영상 링크를 확인해 주세요')}
@@ -97,7 +97,44 @@ const names='크래시 하이햇 스네어 킥 하이탐 미들탐 플로어탐 
 function layout(){lanes=$('size').selectedIndex?[0,1,2,3,7]:[0,1,2,3,4,5,6,7];$('kit').innerHTML=lanes.map(i=>'<b style="color:'+colors[i]+'">'+names[i]+'</b>').join('')}
 layout();$('size').onchange=layout;
 const c=$('c'),g=c.getContext('2d');
-function draw(){let now=time();selectTime(now);
+const styles=['자동','발라드','팝','록','디스코','셔플','펑크'];
+let choice=0,guess=0,vote=0,count=0;
+function styleNow(){return choice||guess||(period>=.69?1:period<.49?3:2)}
+function showStyle(){let n=styleNow();$('styleName').textContent=(choice?'선택 · ':!period&&!guess?'분석 대기':'자동 · ')+(!period&&!guess&&!choice?'':styles[n])}
+function rememberStyle(){if(id)try{localStorage.setItem('groove3:'+id,JSON.stringify([choice,guess]))}catch{}showStyle()}
+function loadStyle(){choice=guess=vote=count=0;try{let [a,b]=JSON.parse(localStorage.getItem('groove3:'+id));if(styles[a]&&styles[b]){choice=a;guess=b}}catch{}$('groove').selectedIndex=choice;showStyle()}
+$('groove').onchange=()=>{choice=$('groove').selectedIndex;if(!choice)guess=vote=count=0;rememberStyle()};
+function classify(events,p,base){
+ let off=0,trip=0,on=0,other=0;
+ for(let [x,w] of events){let f=Math.abs((x-base)/p-Math.round((x-base)/p)),v=Math.sqrt(w);if(f<.115)on+=v;else if(f>.405)off+=v;else if(Math.abs(f-1/3)<.055)trip+=v;else other+=v}
+ if(trip>on*.34&&trip>off*1.3)return 5;
+ if(other>on*.32)return 6;
+ if(off>on*.63&&p<.59)return 4;
+ if(p>=.69&&off<on*.48)return 1;
+ return p<.49||off>on*.42?3:2
+}
+function analyzeStyle(events,p,base){
+ if(choice)return;let n=classify(events,p,base);
+ count=n===vote?count+1:1;vote=n;
+ if(!guess||count>=4&&guess!==n){guess=n;rememberStyle()}
+}
+function exercise(n,beat,bar,D,note){
+ let odd=beat%2,hat=n===5?7:1;
+ if(n===1){if(beat===0||beat===3&&D)note(3);if(beat===2)note(2)}
+ else if(n===4){note(3);if(odd)note(2)}
+ else {note(odd?2:3)}
+ if(!D){if(n!==1||odd)note(hat);return}
+ if(n===4){note(1,.5,'치―');if(D===2)note(1);return}
+ if(n===6){if(!odd)note(1);note(1,.5);if(beat===1)note(3,.5);if(D===2&&beat===2)note(2,.75);return}
+ note(hat);
+ if(n===5){note(7,2/3);if(D===2&&!odd)note(3,2/3);return}
+ if(n===3||n===2&&odd||n===1&&D===2)note(1,.5,n===3&&beat===3?'치―':'칫');
+ if(n===3&&beat===0)note(3,.5);
+ if(n===2&&beat===2)note(3,.5);
+ if(D===2&&beat===3&&bar%4===3&&lanes.length===8){note(4,.25);note(6,.75)}
+ else if(D===2&&n===3&&beat===2)note(3,.75)
+}
+function draw(){let now=time();selectTime(now);if(!guess&&!choice&&period&&$('styleName').textContent!=='자동 · '+styles[styleNow()])showStyle();
  let w=c.clientWidth,h=c.clientHeight,L=w/lanes.length,Y=h-28,P=period?(now-zero)/period:0,D=$('level').selectedIndex;
  $('pulse').textContent=period?(((Math.floor(P)%4+4)%4)+1)+' / 4':'– / 4';
  if(c.width!==w*2||c.height!==h*2){c.width=w*2;c.height=h*2}g.setTransform(2,0,0,2,0,0);
@@ -114,10 +151,7 @@ function draw(){let now=time();selectTime(now);
  g.fillStyle=s==='치―'?'#e5ffc5':colors[i];g.fillRect(x,z-a/2,L-6,a);g.fillStyle='#081425';g.font='900 '+Math.min(a*.86,L*.58)+'px system-ui';g.fillText(s,x+L/2-3,z,L-8);
  if(z>=Y&&z<Y+.12*Y/3)$('kit').children[j].style.background=colors[i]+'55'
  }
- if(D&&bar%4===3&&beat===3){note(2);if(lanes.length===8){note(4,.25);note(5,.5);note(6,.75)}else note(2,.5);continue}
- let cym=bar%8>=4?7:1;note(beat%2?2:3);note(!beat&&bar%4===0?0:cym);
- if(D)note(cym,.5,beat===3&&cym===1?'치―':words[cym]);
- if(D===2){if(beat===0)note(3,.75);if(beat===1)note(2,.75);if(beat===2)note(3,.5)}
+ exercise(styleNow(),beat,bar,D,note)
  }
  g.fillStyle='#ffd15b';g.fillRect(0,Y,w,4);requestAnimationFrame(draw)
 }requestAnimationFrame(draw)
@@ -167,7 +201,7 @@ async function detect(){
  for(let [x,w] of events){let z=(x-base)/d,err=Math.abs(z-Math.round(z));if(err<.14){sum+=w*(1-err/.14);n++}else if(err>.38)sum+=w*.42*(err-.38)/.12}
  sum*=Math.pow(d,.36);if(n>=7&&n>=events.length*.34&&sum>best){best=sum;step=d;anchor=base}
  }
- if(!step)return;
+ if(!step)return;analyzeStyle(events,step,anchor);
  let points=events.map(([t,w])=>[Math.round((t-anchor)/step),t,w]).filter(([i,t])=>Math.abs(t-anchor-i*step)<.12*step);
  let weight=points.reduce((s,p)=>s+p[2],0),mean=j=>points.reduce((s,p)=>s+p[j]*p[2],0)/weight;
  let mx=mean(0),my=mean(1),slope=points.reduce((s,[i,t,w])=>s+w*(i-mx)*(t-my),0)/points.reduce((s,[i,t,w])=>s+w*(i-mx)**2,0);
@@ -188,13 +222,13 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 
 let pc,ch,previous='',host=false;
 const info=x=>$('feedback').textContent=x;
-function snapshot(){return JSON.stringify({type:'guide',video:id,entry:external()?null:entry,grid:external()?[]:grid,beat:external()?0:grid[0]?.[1]||0,first:external()||!grid.length?0:-grid[0][2]*grid[0][1],kit:$('size').selectedIndex,d:$('level').selectedIndex})}
+function snapshot(){return JSON.stringify({type:'guide',video:id,groove:choice,guess,entry:external()?null:entry,grid:external()?[]:grid,beat:external()?0:grid[0]?.[1]||0,first:external()||!grid.length?0:-grid[0][2]*grid[0][1],kit:$('size').selectedIndex,d:$('level').selectedIndex})}
 function save(){let s=snapshot();if(s===previous)return;previous=s;try{localStorage.setItem('drumKit',s)}catch{}if(ch?.readyState==='open')ch.send(s)}
 previous=snapshot();setInterval(save,300);
 function receive(x){
  if(x.type!=='guide'||typeof x.video!=='string'||(x.video&&!/^[\w-]{11}$/.test(x.video))||![0,1].includes(x.kit)||![0,1,2].includes(x.d)||!Number.isFinite(x.first)||!Number.isFinite(x.beat)||x.beat<0||x.beat>2||x.beat>0&&x.beat<.19)throw Error();
  if(x.video&&x.video!==id){$('url').value='https://youtu.be/'+x.video;$('load').click()}
- if(x.grid&&!valid(x.grid))throw Error();if(!x.video)return;if(x.entry!=null)cue(x.entry);if(JSON.stringify(x.grid)===JSON.stringify(grid)&&x.video===id&&grid.length){$('size').selectedIndex=x.kit;$('level').selectedIndex=x.d;layout();previous=snapshot();return}stopMic();blocked=true;taps=[];period=x.beat;zero=x.first;mark=null;grid=x.grid||(period?[[0,period,-zero/period]]:[]);active=null;selectTime(time());persist();
+ if(x.grid&&!valid(x.grid))throw Error();if(!x.video)return;if(Number.isInteger(x.groove)&&styles[x.groove]&&Number.isInteger(x.guess)&&styles[x.guess]){choice=x.groove;guess=x.guess;$('groove').selectedIndex=choice;rememberStyle()}if(x.entry!=null)cue(x.entry);if(JSON.stringify(x.grid)===JSON.stringify(grid)&&x.video===id&&grid.length){$('size').selectedIndex=x.kit;$('level').selectedIndex=x.d;layout();previous=snapshot();return}stopMic();blocked=true;taps=[];period=x.beat;zero=x.first;mark=null;grid=x.grid||(period?[[0,period,-zero/period]]:[]);active=null;selectTime(time());persist();
  $('size').selectedIndex=x.kit;$('level').selectedIndex=x.d;layout();$('tempo').textContent=period?(60/period).toFixed(1)+' BPM':'— BPM';
  previous=snapshot();try{localStorage.setItem('drumKit',previous)}catch{}say('설정 수신 · 영상 재생과 마이크는 별도 조작');info('설정 적용 완료')
 }
