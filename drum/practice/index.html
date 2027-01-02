@@ -1,0 +1,97 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>드럼 연습실</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:1200px;background:#091220;color:#f4f7ff;font:16px system-ui;padding:12px}header,section,footer{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:10px}h2{margin:0 auto 0 0}button,a,select{font:inherit;color:white;background:#1c2b43;border:1px solid #354762;padding:10px;border-radius:10px;text-decoration:none;touch-action:manipulation}button{cursor:pointer}nav,#kit{display:flex;gap:5px;margin-bottom:10px}nav button,#kit div{flex:1}button.on,#go{background:#ffce6a;color:#101b2e;font-weight:bold}#go{flex:1;min-width:100px}#pattern{flex:1}input{accent-color:#ffce6a}#speed{width:clamp(80px,19vw,240px)}canvas{display:block;width:100%;height:clamp(270px,48vh,620px)}#kit div{text-align:center;font-size:clamp(10px,1.8vw,18px);border:1px solid;border-radius:8px;padding:8px 0}#kit b{display:block;font-size:1.5em}#status{color:#7de1ca;font-weight:bold}small{color:#b4c4dc}#dots{display:flex;gap:5px;flex:1}#dots b{flex:1;background:#1b2b41;text-align:center;padding:5px;border-radius:6px}#dots .lit{background:#66e2c0;color:#091220}#vol{width:90px}</style>
+<header><h2>드럼 연습실</h2><a id=back href="../pc/">유튜브 연주</a></header>
+<nav><button class=on>기본 리듬</button><button>중급 리듬</button><button>필인</button></nav>
+<section><select id=pattern></select><select id=size><option>8드럼</option><option>5드럼</option></select><select id=band><option>일렉 피아노</option><option>신스 록</option></select></section>
+<section><button id=minus>−</button><strong id=tempo></strong><input type=range id=speed min=45 max=160 value=80><button id=plus>＋</button><button id=go>▶ 연습 시작</button><button id=reset>처음부터</button></section>
+<section><span id=status>4박 예비 카운트</span><div id=dots><b>1</b><b>2</b><b>3</b><b>4</b></div></section>
+<canvas id=board></canvas><div id=kit></div>
+<footer><label><input type=checkbox id=guide checked>드럼 시범음</label><label><input type=checkbox id=click>클릭</label>반주<input type=range id=vol min=0 max=100 value=65><button id=midi>MIDI 저장</button></footer>
+<small id=help></small>
+<script>
+const $=x=>document.getElementById(x),tabs=[...document.querySelectorAll('nav button')];
+$('back').href=location.search.includes('ipad')?'../ipad/':'../pc/';
+const labels=[['4비트 · 쿵딱','8비트 · 하이햇','8비트 · 더블 킥','림 클릭 · 탁'],['엇박 킥','16비트 하이햇','셔플 · 셋잇단음표'],['한 박 필인','두 박 탐 이동','한 마디 16비트']];
+const names='크래시 하이햇 스네어 킥 하이탐 미들탐 플로어탐 라이드'.split(' '),words='챙칫딱쿵뚜두둥땡',colors='#f6c451 #b7ea70 #ff828e #c899ff #5ddcd6 #73afff #ffa967 #ffe388'.split(' '),keys=[49,42,38,36,50,47,43,51,46,37];
+let group=0,lanes,events,ac,noise,playing=false,base=-4,epoch=0,next=-48,bpm=80;
+function arrange(){
+ let e=[],n=$('pattern').selectedIndex,mini=$('size').selectedIndex===1,rock=$('band').selectedIndex;
+ lanes=mini?[0,1,2,3,7]:[0,1,2,3,4,5,6,7];
+ $('kit').innerHTML=lanes.map(i=>'<div style="color:'+colors[i]+'">'+names[i]+'<b>'+words[i]+'</b></div>').join('');
+ function add(t,ch,key,len,v){e.push({t:Math.round(t*12),ch,key,len:Math.round(len*12),v})}
+ function hit(t,i){if(mini&&i>=4&&i<=6)i=2;add(t,9,keys[i],.18,94)}
+ for(let b=0;b<4;b++){
+ let t=b*4,root=(rock?[40,43,38,45]:[38,34,41,36])[b],third=(rock?7:b===0?3:4);
+ for(let j of [0,2.5])for(let k of [12,12+third,rock?24:19,rock?31:26])add(t+j,0,root+k,j?1.2:1.8,60);
+ for(let j of (rock?[0,.5,1.5,2,3,3.5]:[0,1.5,2,3]))add(t+j,1,root+(j===3?7:0),.44,88);
+ for(let j=0;j<4;j++){
+ let x=t+j,fill=group===2&&b===3&&j>=[3,2,0][n];
+ if(fill){for(let r=0;r<4;r++){let idx=(j-[3,2,0][n])*4+r;hit(x+r/4,mini?[2,2,3,2][idx%4]:[2,4,5,6][Math.floor(idx/[1,2,4][n])])}continue}
+ hit(x,j%2?(group===0&&n===3?9:2):3);
+ let subdiv=group===0&&!n?1:group===1&&n===1?4:2;
+ for(let r=0;r<subdiv;r++)hit(x+(group===1&&n===2?r*2/3:r/subdiv),group===2&&x===0&&!r?0:group===1&&n===2?7:group===1&&n===0&&j===3&&r?8:1);
+ if(group===0&&n===2&&j===2)hit(x+.5,3);
+ if(group===1&&!n&&(j===0||j===2))hit(x+(j?.5:.75),3);
+ if(group===1&&n===1&&j===1)hit(x+.75,3)
+ }}
+ events=e.sort((a,b)=>a.t-b.t);
+ $('help').textContent=(group===2?'세 마디 리듬 뒤 네 번째 마디에 필인, 다음 첫 박은 크래시. ':'네 마디 반복 · ')+(mini?'탐 대신 스네어와 킥을 사용합니다. ':'')+'노란 선에서 연주하세요. 칫은 닫힌 하이햇, 치―는 열린 하이햇입니다. 딱은 스네어 중앙, 탁은 림입니다.'
+}
+function pos(){return playing?base+(ac.currentTime-epoch)*bpm/60:base}
+function sound(t,key,ch,len){
+ let g=ac.createGain(),s,dr=ch===9,k=keys.indexOf(key),dur=dr?[.6,.07,.14,.23,.2,.2,.25,.28,.35,.08][k]:len*60/bpm;
+ if(dr&&[0,1,2,7,8].includes(k)){s=ac.createBufferSource();s.buffer=noise;let f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=k===2?850:k===1?6800:4000;s.connect(f);f.connect(g)}
+ else{s=ac.createOscillator();s.type=ch===0&&$('band').selectedIndex?'sawtooth':ch===1?'triangle':'sine';let hz=dr?[0,0,0,130,240,170,106,0,0,1130][k]:440*2**((key-69)/12);s.frequency.setValueAtTime(hz,t);if(dr)s.frequency.exponentialRampToValueAtTime(k===3?42:hz*.6,t+.09);s.connect(g)}
+ let gain=dr?(k===3?.45:k===1?.08:.21):ch===2?.13:+$('vol').value*(ch===1?.0026: .00078);
+ g.gain.setValueAtTime(.00001,t);g.gain.linearRampToValueAtTime(gain+.00001,t+.006);g.gain.exponentialRampToValueAtTime(.00001,t+dur);g.connect(ac.destination);s.start(t);s.stop(t+dur)
+}
+function schedule(){
+ if(!playing)return;
+ let p=pos();next=Math.max(next,Math.ceil((p-.04)*12));
+ while(next/12<p+.12*bpm/60){
+ let t=Math.max(ac.currentTime,epoch+(next/12-base)*60/bpm);
+ if(next%12===0&&(next<0||$('click').checked))sound(t,next%48?90:96,2,.13);
+ if(next>=0)for(let e of events)if(e.t===next%192&&(e.ch!==9||$('guide').checked))sound(t,e.key,e.ch,e.len/12);
+ next++
+ }}
+setInterval(schedule,25);
+function pause(reset=false){base=reset?-4:pos();playing=false;$('go').textContent=reset?'▶ 연습 시작':'▶ 계속하기';next=Math.ceil(base*12)}
+$('go').onclick=async()=>{
+ if(playing)return pause();
+ try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);let d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ await ac.resume();epoch=ac.currentTime+.06;playing=true;$('go').textContent='일시 정지';schedule()}catch{$('status').textContent='소리 재생을 허용해 주세요'}
+};
+function tempo(v){base=pos();epoch=ac?.currentTime||0;bpm=Math.min(160,Math.max(45,v));$('speed').value=bpm;$('tempo').textContent=bpm+' BPM'}
+$('minus').onclick=()=>tempo(bpm-5);$('plus').onclick=()=>tempo(bpm+5);$('speed').oninput=e=>tempo(+e.target.value);
+function reset(){pause(true);arrange()}
+$('reset').onclick=reset;for(let i of ['size','band','pattern'])$(i).onchange=reset;
+tabs.forEach((tab,i)=>tab.onclick=()=>{group=i;tabs.forEach(t=>t.classList.toggle('on',t===tab));$('pattern').innerHTML=labels[i].map(x=>'<option>'+x+'</option>').join('');reset()});tabs[0].click();tempo(80);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
+let c=$('board'),g=c.getContext('2d');
+function draw(){
+ let w=c.clientWidth,h=c.clientHeight,L=w/lanes.length,y=h-30,p=!playing&&base===-4?-1:pos(),b=Math.floor(p),scale=y/(bpm*2.6/60);
+ if(c.width!==w*2||c.height!==h*2){c.width=w*2;c.height=h*2}g.setTransform(2,0,0,2,0,0);
+ $('status').textContent=!playing&&base===-4?'4박 예비 카운트':p<0?'예비 '+Math.min(4,Math.ceil(-p)):((Math.floor(p/4)%4+1)+' / 4 마디'+(group===2&&p%16>=12?' · 필인':''));
+ [...$('dots').children].forEach((x,i)=>x.className=i===(b%4+4)%4?'lit':'');
+ lanes.forEach((l,i)=>{g.fillStyle=i%2?'#192942':'#111e32';g.fillRect(i*L,0,L,h);$('kit').children[i].style.background='transparent'});
+ for(let j=b;j<b+10;j++){g.fillStyle=j%4?'#ffffff17':'#ffffff55';g.fillRect(0,y-(j-p)*scale,w,2)}
+ g.textAlign='center';g.textBaseline='middle';
+ for(let m=Math.max(0,Math.floor((p-.5)/16));m<=Math.floor((p+8)/16);m++)for(let e of events){
+ if(e.ch!==9)continue;
+ let z=y-(16*m+e.t/12-p)*scale;if(z< -22||z>h+20)continue;
+ let i=keys.indexOf(e.key),l=i===9?2:i===8?1:i,x=lanes.indexOf(l)*L,a=Math.min(42,L*.67,Math.max(13,scale*(group===2||group===1&&$('pattern').selectedIndex===1?.235:.43)));
+ g.fillStyle=i===9?'#ffccad':i===8?'#ddffa8':colors[l];g.fillRect(x+3,z-a/2,L-6,a);g.fillStyle='#091220';g.font='900 '+a*.81+'px system-ui';g.fillText(i===9?'탁':i===8?'치―':words[i],x+L/2,z,L-8);
+ if(z>=y&&z<y+scale*.15)$('kit').children[lanes.indexOf(l)].style.background=colors[l]+'66'
+ }
+ g.fillStyle='#ffce6a';g.fillRect(0,y-1,w,3);requestAnimationFrame(draw)
+}draw();
+function makeMidi(){
+ let us=Math.round(60000000/bpm),out=[0,255,81,3,us>>16,us>>8&255,us&255,0,192,$('band').selectedIndex?81:4,0,193,33],list=[],prev=0;
+ function delta(n){let a=[n&127];while(n>>=7)a.unshift(128|(n&127));out.push(...a)}
+ for(let e of events){if(e.ch===9&&!$('guide').checked)continue;list.push([e.t,144+e.ch,e.key,e.v],[e.t+e.len,128+e.ch,e.key,0])}
+ for(let [t,...msg] of list.sort((a,b)=>a[0]-b[0]||a[1]-b[1])){delta((t-prev)*40);out.push(...msg);prev=t}
+ delta((192-prev)*40);out.push(255,47,0);
+ return new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,0,0,out.length>>8,out.length&255,...out])
+}
+$('midi').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([makeMidi()],{type:'audio/midi'}));a.download='Drum-'+group+'-'+$('pattern').selectedIndex+'-'+bpm+'.mid';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+</script></html>
